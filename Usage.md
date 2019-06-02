@@ -47,3 +47,39 @@ using (var context = new TestContext())
     await context.Commit();
 }
 ```
+Every time the `Commit()` function is called, the context is using a `DBActionProvider` to interact with the database specified when creating the context. The `DBActionProvider` is the object used to interact with a database and implements things like CRUD actions etc.
+
+You can create your own `DBActionProvider` by inheriting from the abstract class `DBActionProvider`. In the `OnContextCreating()` function in the context, you can then call the function `Use<TActionProvider>()` to use your own defined action provider.
+
+The TestContext here is an example of a context inherited from the `DBContext` with everything needed to work. This includes at least 1 `DBSet<>` (corresponds to a table on the database) and the virtual function `OnContextCreating()` where you can specify the action provider to use. This is the point where you choose your database.
+You also get access to the `DBContextBuilder` where you can set constraints for the different properties on the model for the `DBSet<>`. This is then stored in a Schema that is used by the action provider to access the database and make sure the data is correctly set and will warn the user if the data does not fit the constraints given.
+
+```c#
+class TestContext : DBContext
+{
+
+    /// <summary>
+    /// The set of users
+    /// </summary>
+    public DBSet<User> Users { get; set; }
+
+    /// <summary>
+    /// Default Constructor
+    /// </summary>
+    public TestContext() : base(connString) { }
+
+    public override void OnContextCreating(DBContextBuilder contextBuilder)
+    {
+        // Set the options
+        Options.Use<SqlDBActionProvider>();
+
+        // Call base function
+        base.OnContextCreating(contextBuilder);
+
+        // Set constraints
+        contextBuilder.Model<User>().HasKey(m => m.Id);
+        contextBuilder.Model<User>().IsRequired(m => m.IsEnabled);
+        contextBuilder.Model<User>().IsRequired(m => m.CreatedDateUTC);
+    }
+}
+```
